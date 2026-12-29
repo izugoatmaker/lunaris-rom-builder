@@ -1,0 +1,103 @@
+name: Build LunarisOS ROM (universal)
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_label:
+        description: "Runner label: blacksmith-16vcpu-ubuntu-2404 | nscloud-ubuntu-24.04-amd64-16x64 | warp-ubuntu-latest-x64-16x-xfast | self-hosted"
+        default: blacksmith-16vcpu-ubuntu-2404
+        type: string
+      use_cache:
+        description: "Use/save persistent ccache + source cache (requires HF_TOKEN and HF_REPO secrets; skipped safely if missing)"
+        default: false
+        type: boolean
+      fresh_source:
+        description: "Force a fresh repo sync (needed for the first build or to refresh the source snapshot)"
+        default: false
+        type: boolean
+      lunaris_manifest:
+        description: "LunarisOS manifest repo URL"
+        default: https://github.com/Lunaris-AOSP/android
+        type: string
+      lunaris_branch:
+        description: "LunarisOS manifest branch"
+        default: "16.2"
+        type: string
+      device_tree:
+        description: "Device tree: path|repo|branch (repo = owner/repo or https URL)"
+        default: "device/xiaomi/miatoll|izunamaker/android_device_xiaomi_miatoll|16.2-lunaris"
+        type: string
+      vendor_tree:
+        description: "Vendor tree: path|repo|branch"
+        default: "vendor/xiaomi/miatoll|izunamaker/android_vendor_xiaomi_miatoll|16.2"
+        type: string
+      kernel_tree:
+        description: "Kernel: path|repo|branch (blank to skip)"
+        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base"
+        type: string
+      miui_camera_device:
+        description: "MIUI camera device: path|repo|branch (blank to skip)"
+        default: "device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17"
+        type: string
+      miui_camera_vendor:
+        description: "MIUI camera vendor: path|repo|branch (blank to skip)"
+        default: "vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17"
+        type: string
+      hardware_xiaomi:
+        description: "hardware/xiaomi repo: path|repo|branch (blank to skip)"
+        default: "hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0"
+        type: string
+      sony_timekeep:
+        description: "Sony timekeep repo: path|repo|branch (blank to skip)"
+        default: "hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0"
+        type: string
+      dolby:
+        description: "Dolby vendor repo: path|repo|branch (blank to skip)"
+        default: "vendor/dolby|izunamaker/vendor_dolby|v1.3"
+        type: string
+      extra_repos:
+        description: "Any extra repos, one per line or separated by ';' — format: path|repo|branch"
+        default: ""
+        type: string
+      lunch_target:
+        description: "Lunch target"
+        default: lineage_miatoll-bp4a-user
+        type: string
+      build_target:
+        description: "Build target passed to m"
+        default: bacon
+        type: string
+      cache_key:
+        description: "Optional cache namespace override (blank = auto from device/vendor/source/lunch)"
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  actions: read
+
+jobs:
+  rom:
+    uses: ./.github/workflows/rom-build.yml
+    with:
+      runner_label: ${{ inputs.runner_label }}
+      use_cache: ${{ inputs.use_cache }}
+      fresh_source: ${{ inputs.fresh_source }}
+      lunaris_manifest: ${{ inputs.lunaris_manifest }}
+      lunaris_branch: ${{ inputs.lunaris_branch }}
+      device_tree: ${{ inputs.device_tree }}
+      vendor_tree: ${{ inputs.vendor_tree }}
+      kernel_tree: ${{ inputs.kernel_tree }}
+      miui_camera_device: ${{ inputs.miui_camera_device }}
+      miui_camera_vendor: ${{ inputs.miui_camera_vendor }}
+      hardware_xiaomi: ${{ inputs.hardware_xiaomi }}
+      sony_timekeep: ${{ inputs.sony_timekeep }}
+      dolby: ${{ inputs.dolby }}
+      extra_repos: ${{ inputs.extra_repos }}
+      lunch_target: ${{ inputs.lunch_target }}
+      build_target: ${{ inputs.build_target }}
+      cache_key: ${{ inputs.cache_key }}
+    secrets:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_REPO: ${{ secrets.HF_REPO }}
