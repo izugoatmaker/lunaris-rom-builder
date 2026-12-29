@@ -101,12 +101,6 @@ write_local_manifest() {
 
   _manifest_add_spec "${DEVICE_TREE:-}"
   _manifest_add_spec "${VENDOR_TREE:-}"
-  _manifest_add_spec "${KERNEL_TREE:-}"
-  _manifest_add_spec "${MIUI_CAMERA_DEVICE:-}"
-  _manifest_add_spec "${MIUI_CAMERA_VENDOR:-}"
-  _manifest_add_spec "${HARDWARE_XIAOMI:-}"
-  _manifest_add_spec "${SONY_TIMEKEEP:-}"
-  _manifest_add_spec "${DOLBY:-}"
 
   if [ -n "${EXTRA_REPOS:-}" ]; then
     local line

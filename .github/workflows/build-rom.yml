@@ -31,33 +31,9 @@ on:
         description: "Vendor tree: path|repo|branch"
         default: "vendor/xiaomi/miatoll|izunamaker/android_vendor_xiaomi_miatoll|16.2"
         type: string
-      kernel_tree:
-        description: "Kernel: path|repo|branch (blank to skip)"
-        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base"
-        type: string
-      miui_camera_device:
-        description: "MIUI camera device: path|repo|branch (blank to skip)"
-        default: "device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17"
-        type: string
-      miui_camera_vendor:
-        description: "MIUI camera vendor: path|repo|branch (blank to skip)"
-        default: "vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17"
-        type: string
-      hardware_xiaomi:
-        description: "hardware/xiaomi repo: path|repo|branch (blank to skip)"
-        default: "hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0"
-        type: string
-      sony_timekeep:
-        description: "Sony timekeep repo: path|repo|branch (blank to skip)"
-        default: "hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0"
-        type: string
-      dolby:
-        description: "Dolby vendor repo: path|repo|branch (blank to skip)"
-        default: "vendor/dolby|izunamaker/vendor_dolby|v1.3"
-        type: string
       extra_repos:
-        description: "Any extra repos, one per line or separated by ';' — format: path|repo|branch"
-        default: ""
+        description: "Extra repos separated by ';' — each one: path|repo|branch (kernel, miui camera, hardware, sony timekeep, dolby, etc.)"
+        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base;device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17;vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17;hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0;hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0;vendor/dolby|izunamaker/vendor_dolby|v1.3"
         type: string
       lunch_target:
         description: "Lunch target"
@@ -88,12 +64,6 @@ jobs:
       lunaris_branch: ${{ inputs.lunaris_branch }}
       device_tree: ${{ inputs.device_tree }}
       vendor_tree: ${{ inputs.vendor_tree }}
-      kernel_tree: ${{ inputs.kernel_tree }}
-      miui_camera_device: ${{ inputs.miui_camera_device }}
-      miui_camera_vendor: ${{ inputs.miui_camera_vendor }}
-      hardware_xiaomi: ${{ inputs.hardware_xiaomi }}
-      sony_timekeep: ${{ inputs.sony_timekeep }}
-      dolby: ${{ inputs.dolby }}
       extra_repos: ${{ inputs.extra_repos }}
       lunch_target: ${{ inputs.lunch_target }}
       build_target: ${{ inputs.build_target }}

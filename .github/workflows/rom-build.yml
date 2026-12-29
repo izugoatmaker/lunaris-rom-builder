@@ -30,34 +30,10 @@ on:
         required: false
         type: string
         default: "vendor/xiaomi/miatoll|izunamaker/android_vendor_xiaomi_miatoll|16.2"
-      kernel_tree:
-        required: false
-        type: string
-        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base"
-      miui_camera_device:
-        required: false
-        type: string
-        default: "device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17"
-      miui_camera_vendor:
-        required: false
-        type: string
-        default: "vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17"
-      hardware_xiaomi:
-        required: false
-        type: string
-        default: "hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0"
-      sony_timekeep:
-        required: false
-        type: string
-        default: "hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0"
-      dolby:
-        required: false
-        type: string
-        default: "vendor/dolby|izunamaker/vendor_dolby|v1.3"
       extra_repos:
         required: false
         type: string
-        default: ""
+        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base;device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17;vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17;hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0;hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0;vendor/dolby|izunamaker/vendor_dolby|v1.3"
       lunch_target:
         required: false
         type: string
@@ -109,12 +85,6 @@ jobs:
       LUNARIS_BRANCH: ${{ inputs.lunaris_branch }}
       DEVICE_TREE: ${{ inputs.device_tree }}
       VENDOR_TREE: ${{ inputs.vendor_tree }}
-      KERNEL_TREE: ${{ inputs.kernel_tree }}
-      MIUI_CAMERA_DEVICE: ${{ inputs.miui_camera_device }}
-      MIUI_CAMERA_VENDOR: ${{ inputs.miui_camera_vendor }}
-      HARDWARE_XIAOMI: ${{ inputs.hardware_xiaomi }}
-      SONY_TIMEKEEP: ${{ inputs.sony_timekeep }}
-      DOLBY: ${{ inputs.dolby }}
       EXTRA_REPOS: ${{ inputs.extra_repos }}
       LUNCH_TARGET: ${{ inputs.lunch_target }}
       BUILD_TARGET: ${{ inputs.build_target }}
