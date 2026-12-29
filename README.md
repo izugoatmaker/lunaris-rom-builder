@@ -29,8 +29,14 @@ path|repo|branch
 ```
 
 - `path` is the folder in the ROM tree, for example `device/xiaomi/miatoll`
-- `repo` can be `owner/repo` for GitHub or a full HTTPS URL like `https://github.com/owner/repo.git`
-- `branch` is the branch, tag or commit. If omitted, `main` is used.
+- `repo` can be `owner/repo` for GitHub, a full HTTPS URL like `https://github.com/owner/repo.git`, or a browser URL with the branch like `https://github.com/owner/repo/tree/16.2-lunaris-octa`
+- `branch` is the branch, tag or commit. If you paste a `/tree/<branch>` URL, the branch can be left empty. Otherwise `main` is used if empty.
+
+Example using a browser URL (branch comes from the URL):
+
+```text
+device/xiaomi/miatoll|https://github.com/izunamaker/android_device_xiaomi_miatoll/tree/16.2-lunaris-octa
+```
 
 ### Inputs
 

@@ -35,15 +35,30 @@ _manifest_trim() {
 }
 
 _manifest_add_project() {
-  local path="$1" spec="$2" branch="${3:-main}"
+  local path="$1" spec="$2" branch="${3:-}"
   [ -n "$path" ] && [ -n "$spec" ] || return 0
 
-  local fetch name
+  # Strip URL query/fragment and trailing slashes.
+  spec="${spec%%\?*}"
+  spec="${spec%%#*}"
+  spec="${spec%/}"
+
+  local fetch name url_branch=""
   if [[ "$spec" =~ ^https?:// ]]; then
     local rest="${spec#*://}"
     local host="${rest%%/*}"
     local repo_path="${rest#*/}"
     repo_path="${repo_path%.git}"
+    # Accept browser URLs like https://github.com/owner/repo/tree/branch
+    # and GitLab URLs like https://gitlab.com/owner/repo/-/tree/branch.
+    if [[ "$repo_path" =~ ^([^/]+/[^/]+)/-/tree/(.+)$ ]]; then
+      repo_path="${BASH_REMATCH[1]}"
+      url_branch="${BASH_REMATCH[2]}"
+    elif [[ "$repo_path" =~ ^([^/]+/[^/]+)/(tree|blob)/(.+)$ ]]; then
+      repo_path="${BASH_REMATCH[1]}"
+      url_branch="${BASH_REMATCH[3]}"
+    fi
+    url_branch="${url_branch%/}"
     fetch="https://${host}/"
     name="$repo_path"
   elif [[ "$spec" =~ ^git@([^:]+):(.+)$ ]]; then
@@ -55,6 +70,10 @@ _manifest_add_project() {
     name="${name%.git}"
   fi
   name="${name#/}"
+  if [ -z "$branch" ] && [ -n "$url_branch" ]; then
+    branch="$url_branch"
+  fi
+  [ -n "$branch" ] || branch="main"
 
   local i rname="" idx=-1
   for ((i = 0; i < ${#_MANIFEST_REMOTE_FETCHES[@]}; i++)); do
@@ -89,7 +108,7 @@ _manifest_add_spec() {
     log "Ignoring malformed repo spec (expected path|repo|branch): $spec"
     return 0
   fi
-  _manifest_add_project "$path" "$repo" "${branch:-main}"
+  _manifest_add_project "$path" "$repo" "$branch"
 }
 
 write_local_manifest() {
