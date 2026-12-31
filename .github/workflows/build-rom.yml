@@ -1,39 +1,43 @@
-name: Build LunarisOS ROM (universal)
+name: Build LunarisOS ROM
 
 on:
   workflow_dispatch:
     inputs:
       runner_label:
-        description: "Runner label: blacksmith-16vcpu-ubuntu-2404 | nscloud-ubuntu-24.04-amd64-16x64 | warp-ubuntu-latest-x64-16x-xfast | self-hosted"
+        description: "Runner label"
         default: blacksmith-16vcpu-ubuntu-2404
         type: string
       use_cache:
-        description: "Use/save persistent ccache + source cache (requires HF_TOKEN and HF_REPO secrets; skipped safely if missing)"
+        description: "Use/save ccache and source cache (needs HF_TOKEN and HF_REPO; skipped if missing)"
         default: false
         type: boolean
       fresh_source:
-        description: "Force a fresh repo sync (needed for the first build or to refresh the source snapshot)"
+        description: "Force fresh repo sync"
         default: false
         type: boolean
       lunaris_manifest:
-        description: "LunarisOS manifest repo URL"
+        description: "Lunaris source repo or link"
         default: https://github.com/Lunaris-AOSP/android
         type: string
       lunaris_branch:
-        description: "LunarisOS manifest branch"
+        description: "Lunaris source branch"
         default: "16.2"
         type: string
       device_tree:
-        description: "Device tree: path|repo|branch (repo = owner/repo or https URL)"
-        default: "device/xiaomi/miatoll|izunamaker/android_device_xiaomi_miatoll|16.2-lunaris"
+        description: "Device tree repo or link (path|repo also works)"
+        default: https://github.com/izunamaker/android_device_xiaomi_miatoll
+        type: string
+      device_branch:
+        description: "Device tree branch"
+        default: "16.2-lunaris"
         type: string
       vendor_tree:
-        description: "Vendor tree: path|repo|branch"
-        default: "vendor/xiaomi/miatoll|izunamaker/android_vendor_xiaomi_miatoll|16.2"
+        description: "Vendor tree repo or link (path|repo also works)"
+        default: https://github.com/izunamaker/android_vendor_xiaomi_miatoll
         type: string
-      extra_repos:
-        description: "Extra repos also read from requirements.txt in repo root; optional extra entries separated by ';' — path|repo|branch or a link"
-        default: ""
+      vendor_branch:
+        description: "Vendor tree branch"
+        default: "16.2"
         type: string
       lunch_target:
         description: "Lunch target"
@@ -44,30 +48,448 @@ on:
         default: bacon
         type: string
       cache_key:
-        description: "Optional cache namespace override (blank = auto from device/vendor/source/lunch)"
+        description: "Optional cache name (empty = auto)"
         default: ""
         type: string
 
 permissions:
+  actions: write
   contents: write
   packages: write
-  actions: read
 
 jobs:
-  rom:
-    uses: ./.github/workflows/rom-build.yml
-    with:
-      runner_label: ${{ inputs.runner_label }}
-      use_cache: ${{ inputs.use_cache }}
-      fresh_source: ${{ inputs.fresh_source }}
-      lunaris_manifest: ${{ inputs.lunaris_manifest }}
-      lunaris_branch: ${{ inputs.lunaris_branch }}
-      device_tree: ${{ inputs.device_tree }}
-      vendor_tree: ${{ inputs.vendor_tree }}
-      extra_repos: ${{ inputs.extra_repos }}
-      lunch_target: ${{ inputs.lunch_target }}
-      build_target: ${{ inputs.build_target }}
-      cache_key: ${{ inputs.cache_key }}
-    secrets:
+  build:
+    runs-on: ${{ inputs.runner_label }}
+    timeout-minutes: 350
+    outputs:
+      gen: ${{ steps.meta.outputs.gen }}
+      artifact: ${{ steps.meta.outputs.artifact }}
+      cache_key: ${{ steps.meta.outputs.cache_key }}
+      kinds: ${{ steps.summary.outputs.kinds }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HF_REPO: ${{ secrets.HF_REPO }}
+      GHCR_IMAGE: ghcr.io/${{ github.repository_owner }}/lunaris-rom-cache
+      ROM_ROOT: /home/runner/work/lunaris
+      ROM_DIR: /home/runner/work/lunaris/lunaris
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_COMPRESS: "1"
+      CCACHE_COMPRESSLEVEL: "6"
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime,file_macro,locale,clang_index_store,modules_install,system_headers
+      CCACHE_COMPILERCHECK: content
+      CCACHE_NOHASHDIR: "1"
+      CCACHE_BASEDIR: /home/runner/work/lunaris/lunaris
+      USE_CCACHE: "1"
+      SOURCE_DATE_EPOCH: "1798243200"
+      KBUILD_BUILD_TIMESTAMP: "Sat Dec 26 00:00:00 UTC 2026"
+      TZ: UTC
+      LC_ALL: C
+      USE_CACHE: ${{ inputs.use_cache }}
+      LUNARIS_MANIFEST: ${{ inputs.lunaris_manifest }}
+      LUNARIS_BRANCH: ${{ inputs.lunaris_branch }}
+      DEVICE_TREE: ${{ inputs.device_tree }}
+      DEVICE_BRANCH: ${{ inputs.device_branch }}
+      VENDOR_TREE: ${{ inputs.vendor_tree }}
+      VENDOR_BRANCH: ${{ inputs.vendor_branch }}
+      EXTRA_REPOS_FILE: ${{ github.workspace }}/requirements.txt
+      LUNCH_TARGET: ${{ inputs.lunch_target }}
+      BUILD_TARGET: ${{ inputs.build_target }}
+      CACHE_KEY_OVERRIDE: ${{ inputs.cache_key }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set run metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          gen="$(date -u +%Y%m%dT%H%M%SZ)${GITHUB_RUN_ID}"
+          gen="$(echo "$gen" | tr 'A-Z' 'a-z')"
+          device_path="${DEVICE_TREE%%|*}"
+          device_name="$(basename "$device_path")"
+          device_name="$(printf '%s' "$device_name" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')"
+          [ -n "$device_name" ] || device_name="rom"
+          raw_key="${CACHE_KEY_OVERRIDE:-${LUNARIS_BRANCH}-${DEVICE_TREE}-${DEVICE_BRANCH}-${VENDOR_TREE}-${VENDOR_BRANCH}-${LUNCH_TARGET}}"
+          cache_key="$(printf '%s' "$raw_key" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')"
+          cache_key="${cache_key:0:55}"
+          cache_key="${cache_key%-}"
+          [ -n "$cache_key" ] || cache_key="default"
+          artifact="LunarisOS-A16-${device_name}-${gen}"
+          echo "GEN=$gen" >> "$GITHUB_ENV"
+          echo "DEVICE_NAME=$device_name" >> "$GITHUB_ENV"
+          echo "CACHE_KEY=$cache_key" >> "$GITHUB_ENV"
+          echo "CACHE_PREFIX=rom/$cache_key" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=rom-cache-$cache_key" >> "$GITHUB_ENV"
+          echo "gen=$gen" >> "$GITHUB_OUTPUT"
+          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
+          echo "cache_key=$cache_key" >> "$GITHUB_OUTPUT"
+          if [ "${USE_CACHE:-false}" != "true" ]; then
+            echo "CACHE_ENABLED=false" >> "$GITHUB_ENV"
+            echo "cache=false" >> "$GITHUB_OUTPUT"
+            echo "Cache off"
+          elif [ -z "${HF_REPO:-}" ] || [ -z "${HF_TOKEN:-}" ]; then
+            echo "CACHE_ENABLED=false" >> "$GITHUB_ENV"
+            echo "cache=false" >> "$GITHUB_OUTPUT"
+            echo "Cache on but HF_TOKEN/HF_REPO missing, skipping cache"
+          else
+            echo "CACHE_ENABLED=true" >> "$GITHUB_ENV"
+            echo "cache=true" >> "$GITHUB_OUTPUT"
+            echo "Cache on key=$cache_key"
+          fi
+          total_kb="$(df -Pk /home/runner/work 2>/dev/null | awk 'NR==2{print $2}')"
+          total_gb="$(( ${total_kb:-0} / 1048576 ))"
+          if [ "$total_gb" -gt 0 ] && [ "$total_gb" -lt 450 ]; then
+            ccache_max="24G"
+          else
+            ccache_max="300G"
+          fi
+          echo "CCACHE_MAXSIZE=$ccache_max" >> "$GITHUB_ENV"
+          echo "artifact=$artifact cache_key=$cache_key disk~${total_gb}G"
+
+      - name: Runner info
+        run: |
+          echo "runner=${{ inputs.runner_label }}"
+          nproc; free -h; df -h / /home/runner /home/runner/work 2>/dev/null || df -h
+
+      - name: Free disk space
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          df -h / /home/runner /home/runner/work 2>/dev/null || df -h
+          sudo rm -rf \
+            /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/chromium /opt/google/chrome /opt/microsoft/msedge /usr/local/.ghcup
+          sudo docker image prune -af 2>/dev/null || true
+          sudo docker container prune -f 2>/dev/null || true
+          sudo swapoff -a 2>/dev/null || true
+          sudo rm -f /mnt/swapfile /mnt/swap.img 2>/dev/null || true
+          df -h / 2>/dev/null || df -h
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            bc bison build-essential ccache curl file flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf jq lib32ncurses-dev lib32z1-dev libelf-dev \
+            libgl1-mesa-dev liblz4-tool libncurses-dev libssl-dev libxml2-utils \
+            lz4 lzop pngcrush python3 python3-pip rsync schedtool squashfs-tools \
+            unzip xsltproc zip zlib1g-dev zstd cpio kmod
+          python3 -m pip install --quiet --break-system-packages huggingface_hub || python3 -m pip install --quiet huggingface_hub
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo > "$HOME/.local/bin/repo"
+          chmod +x "$HOME/.local/bin/repo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ORAS_VER="$(curl -fsSL https://api.github.com/repos/oras-project/oras/releases/latest | jq -r .tag_name | sed 's/^v//')"
+          curl -fsSL "https://github.com/oras-project/oras/releases/download/v${ORAS_VER}/oras_${ORAS_VER}_linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin oras
+          git config --global user.name "Lunaris CI"
+          git config --global user.email "ci@lunaris.local"
+          git lfs install --skip-repo
+          oras version
+          repo --version
+
+      - name: Login GHCR
+        if: steps.meta.outputs.cache == 'true'
+        run: echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Restore ccache
+        id: restore_ccache
+        shell: bash
+        run: |
+          set +e
+          set -uo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          source scripts/rom-common.sh
+          if [ "${CACHE_ENABLED:-false}" = "true" ]; then
+            if restore_kind ccache; then
+              echo "restored=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "restored=false" >> "$GITHUB_OUTPUT"
+              log "No ccache restored"
+            fi
+          else
+            echo "restored=false" >> "$GITHUB_OUTPUT"
+            log "Cache disabled, no ccache restored"
+          fi
+          mkdir -p "$CCACHE_DIR"
+          ccache -s || true
+
+      - name: Prepare ROM source
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          source scripts/rom-common.sh
+          reused=false
+          if [ "${{ inputs.fresh_source }}" != "true" ] && [ "${CACHE_ENABLED:-false}" = "true" ]; then
+            if restore_kind source; then
+              reused=true
+            fi
+          fi
+          if [ "$reused" = "true" ]; then
+            log "Source snapshot restored, syncing updates"
+            sync_repo_incremental
+            echo "source_new=false" >> "$GITHUB_OUTPUT"
+          else
+            log "Fresh repo sync (${LUNARIS_MANIFEST} @ ${LUNARIS_BRANCH})"
+            init_repo_fresh
+            echo "source_new=true" >> "$GITHUB_OUTPUT"
+          fi
+          df -h "$ROM_ROOT" || true
+
+      - name: Build LunarisOS
+        id: build
+        shell: bash
+        run: |
+          set +e
+          set +o pipefail
+          export PATH="$HOME/.local/bin:$PATH"
+          cd "$ROM_DIR" || exit 1
+          set +u
+          source build/envsetup.sh || { echo "envsetup failed"; exit 1; }
+          lunch "$LUNCH_TARGET" || { echo "lunch failed"; exit 1; }
+          set -u
+          ccache -z || true
+          m "$BUILD_TARGET" -j"$(nproc --all)" 2>&1 | tee "$ROM_ROOT/build.log"
+          rc=${PIPESTATUS[0]}
+          echo "m exit code: $rc"
+          exit "$rc"
+
+      - name: Collect ROM zip
+        id: collect
+        if: steps.build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          zipfile="$(find "$ROM_DIR/out/target/product/"* -maxdepth 1 -type f -name '*.zip' -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-)"
+          [ -n "$zipfile" ] || { echo "No ROM zip found"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "$zipfile" "$GITHUB_WORKSPACE/dist/"
+          echo "ROM_ZIP=$GITHUB_WORKSPACE/dist/$(basename "$zipfile")" >> "$GITHUB_ENV"
+          ls -lh "$GITHUB_WORKSPACE/dist/"
+
+      - name: Remove out/ before caching
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          du -sh "$ROM_DIR/out" 2>/dev/null || true
+          rm -rf "$ROM_DIR/out"
+          df -h "$ROM_ROOT" || true
+
+      - name: Show ccache stats
+        if: always()
+        run: |
+          ccache -s || true
+          ccache -z >/dev/null 2>&1 || true
+
+      - name: Save ccache
+        id: save_ccache
+        if: always() && steps.meta.outputs.cache == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          source scripts/rom-common.sh
+          if save_kind ccache; then
+            echo "saved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "saved=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save source snapshot
+        id: save_source
+        if: always() && steps.meta.outputs.cache == 'true' && steps.source.outputs.source_new == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          source scripts/rom-common.sh
+          if save_kind source; then
+            echo "saved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "saved=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summarize cache
+        id: summary
+        if: always()
+        run: |
+          kinds=""
+          if [ "${{ steps.save_ccache.outputs.saved }}" = "true" ]; then kinds="ccache"; fi
+          if [ "${{ steps.save_source.outputs.saved }}" = "true" ]; then kinds="${kinds:+$kinds,}source"; fi
+          echo "kinds=$kinds" >> "$GITHUB_OUTPUT"
+          echo "Saved cache: ${kinds:-none}"
+
+      - name: Upload ROM artifact
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.artifact }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  replicate:
+    needs: build
+    if: ${{ always() && needs.build.outputs.kinds != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_REPO: ${{ secrets.HF_REPO }}
+      GHCR_IMAGE: ghcr.io/${{ github.repository_owner }}/lunaris-rom-cache
+      GEN: ${{ needs.build.outputs.gen }}
+      KINDS: ${{ needs.build.outputs.kinds }}
+      CACHE_KEY: ${{ needs.build.outputs.cache_key }}
+      CACHE_PREFIX: rom/${{ needs.build.outputs.cache_key }}
+      RELEASE_TAG: rom-cache-${{ needs.build.outputs.cache_key }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl jq python3-pip zstd ca-certificates
+          python3 -m pip install --quiet --break-system-packages huggingface_hub || python3 -m pip install --quiet huggingface_hub
+          ORAS_VER="$(curl -fsSL https://api.github.com/repos/oras-project/oras/releases/latest | jq -r .tag_name | sed 's/^v//')"
+          curl -fsSL "https://github.com/oras-project/oras/releases/download/v${ORAS_VER}/oras_${ORAS_VER}_linux_amd64.tar.gz" | sudo tar -xz -C /usr/local/bin oras
+          oras version
+
+      - name: Login GHCR
+        run: echo "$GH_TOKEN" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Ensure Release vault exists
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "ROM cache vault (${CACHE_KEY})" \
+              --notes "ROM ccache and source snapshot mirror." 
+          fi
+
+      - name: Replicate cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          source scripts/rom-common.sh
+          IFS=',' read -ra KINDS_ARR <<< "$KINDS"
+          for kind in "${KINDS_ARR[@]}"; do
+            kind="$(echo "$kind" | xargs)"
+            [ -n "$kind" ] || continue
+            work="$RUNNER_TEMP/rep-${kind}-${GEN}"
+            rm -rf "$work"; mkdir -p "$work"
+            manifest_name="${kind}-manifest.txt"
+            if ! python3 scripts/hf_cache.py download "${CACHE_PREFIX}/${kind}/${GEN}/${manifest_name}" "$work/$manifest_name"; then
+              echo "No manifest for $kind/$GEN on HF"
+              continue
+            fi
+            mapfile -t parts < <(manifest_parts "$work/$manifest_name")
+            if [ "${#parts[@]}" -eq 0 ]; then continue; fi
+            echo "Replicating $kind gen=$GEN parts=${#parts[@]}"
+            cp "$work/$manifest_name" "$work/${kind}-${GEN}-manifest.txt"
+            for p in "${parts[@]}"; do
+              python3 scripts/hf_cache.py download "${CACHE_PREFIX}/${kind}/${GEN}/$p" "$work/$p"
+              sha="$(awk -v f="$p" '$2==f {print $1}' "$work/$manifest_name")"
+              ( cd "$work" && echo "$sha  $p" | sha256sum -c - )
+              num="${p##*-part-}"
+              gh release upload "$RELEASE_TAG" "$work/$p" --clobber
+              ( cd "$work" && oras push --artifact-type application/vnd.lunaris.cache.v1 "$GHCR_IMAGE:${kind}-${CACHE_KEY}-${GEN}-p${num}" "$p" >/dev/null )
+              rm -f "$work/$p"
+            done
+            gh release upload "$RELEASE_TAG" "$work/${kind}-${GEN}-manifest.txt" --clobber
+            ( cd "$work" && oras push --artifact-type application/vnd.lunaris.cache.v1 "$GHCR_IMAGE:${kind}-${CACHE_KEY}-latest" "$manifest_name" >/dev/null )
+            rm -rf "$work"
+          done
+
+      - name: Prune old cache generations
+        shell: bash
+        run: |
+          set -euo pipefail
+          source scripts/rom-common.sh
+          assets="$RUNNER_TEMP/assets.tsv"
+          gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" --jq '.assets[] | [.id,.name]|@tsv' > "$assets" || true
+          IFS=',' read -ra KINDS_ARR <<< "$KINDS"
+          for kind in "${KINDS_ARR[@]}"; do
+            kind="$(echo "$kind" | xargs)"
+            [ -n "$kind" ] || continue
+            mapfile -t keep_gens < <(awk -F'\t' -v k="$kind" '$2 ~ ("^" k "-[a-z0-9]+-manifest\\.txt$") {print $2}' "$assets" | sed -E "s/^${kind}-(.*)-manifest\\.txt$/\\1/" | sort -ru | head -2)
+            if [ "${#keep_gens[@]}" -gt 0 ]; then
+              while IFS=$'\t' read -r id name; do
+                if [[ "$name" == "${kind}-"* ]]; then
+                  keep=0
+                  for g in "${keep_gens[@]}"; do
+                    if [[ "$name" == "${kind}-${g}-"* ]]; then keep=1; fi
+                  done
+                  if [ "$keep" = 0 ]; then
+                    echo "Deleting old release asset: $name"
+                    gh api -X DELETE "repos/$GH_REPO/releases/assets/$id" >/dev/null
+                  fi
+                fi
+              done < "$assets"
+            fi
+            python3 scripts/hf_cache.py prune "$kind" 2 || echo "HF prune warning for $kind"
+          done
+
+  gofile:
+    needs: build
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ROM artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+
+      - name: Upload to Gofile
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARTIFACT="${{ needs.build.outputs.artifact }}"
+          ZIP="$(find dist -type f -name '*.zip' | head -1)"
+          [ -n "$ZIP" ] || { echo "ROM zip missing"; exit 1; }
+          ls -lh "$ZIP"
+          python3 scripts/gofile_upload.py "$ZIP" "$ARTIFACT" | tee gofile.out
+          URL="$(grep -m1 '^GOFILE_URL=' gofile.out | cut -d= -f2- || true)"
+          [ -n "$URL" ] || { echo "No Gofile URL"; exit 1; }
+          {
+            echo "### ROM uploaded to Gofile"
+            echo ""
+            echo "- Artifact: \`${ARTIFACT}\`"
+            echo "- Download: ${URL}"
+            echo "- Gofile links may expire after inactivity."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "GOFILE_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Delete GitHub artifact
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          REPO="${{ github.repository }}"
+          ARTIFACT="${{ needs.build.outputs.artifact }}"
+          IDS="$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq --arg name "$ARTIFACT" '.artifacts[] | select(.name == $name) | .id')"
+          for id in $IDS; do
+            echo "Deleting artifact $ARTIFACT ($id)"
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id" >/dev/null
+          done
+
+      - name: Result
+        run: 'echo "Gofile: $GOFILE_URL"'

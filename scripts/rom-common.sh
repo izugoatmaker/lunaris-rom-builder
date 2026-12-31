@@ -150,8 +150,9 @@ _manifest_infer_path() {
 }
 
 _manifest_add_spec() {
-  local spec
+  local spec branch_override="${2:-}"
   spec="$(_manifest_trim "$1")"
+  branch_override="$(_manifest_trim "$branch_override")"
   [ -n "$spec" ] || return 0
   local path repo branch
   if [[ "$spec" != *'|'* ]]; then
@@ -171,6 +172,9 @@ _manifest_add_spec() {
     log "Ignoring malformed repo spec (expected path|repo|branch): $spec"
     return 0
   fi
+  if [ -n "$branch_override" ]; then
+    branch="$branch_override"
+  fi
   _manifest_add_project "$path" "$repo" "$branch"
 }
 
@@ -183,8 +187,8 @@ write_local_manifest() {
   _MANIFEST_PROJECT_ORDER=()
   _MANIFEST_PROJECT_LINES=()
 
-  _manifest_add_spec "${DEVICE_TREE:-}"
-  _manifest_add_spec "${VENDOR_TREE:-}"
+  _manifest_add_spec "${DEVICE_TREE:-}" "${DEVICE_BRANCH:-}"
+  _manifest_add_spec "${VENDOR_TREE:-}" "${VENDOR_BRANCH:-}"
 
   local list_file="${EXTRA_REPOS_FILE:-requirements.txt}"
   if [ -f "$list_file" ]; then
@@ -196,16 +200,6 @@ write_local_manifest() {
       [[ "$line" == \#* ]] && continue
       _manifest_add_spec "$line"
     done < <(tr ';' '\n' < "$list_file")
-  fi
-
-  if [ -n "${EXTRA_REPOS:-}" ]; then
-    local line
-    while IFS= read -r line; do
-      line="$(_manifest_trim "$line")"
-      [ -n "$line" ] || continue
-      [[ "$line" == \#* ]] && continue
-      _manifest_add_spec "$line"
-    done < <(printf '%s\n' "$EXTRA_REPOS" | tr ';' '\n')
   fi
 
   local project_path
