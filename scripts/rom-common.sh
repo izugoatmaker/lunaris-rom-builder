@@ -75,7 +75,7 @@ _manifest_add_project() {
     name="${name%.git}"
   fi
   name="${name#/}"
-  if [ -z "$branch" ] && [ -n "$url_branch" ]; then
+  if [ -n "$url_branch" ]; then
     branch="$url_branch"
   fi
   [ -n "$branch" ] || branch="main"
@@ -132,16 +132,18 @@ _manifest_repo_name() {
 _manifest_infer_path() {
   local repo_name
   repo_name="$(_manifest_repo_name "$1")"
-  if [[ "$repo_name" =~ ^android_device_([^_]+)_(.+)$ ]]; then
-    printf 'device/%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
-  elif [[ "$repo_name" =~ ^android_vendor_([^_]+)_(.+)$ ]]; then
-    printf 'vendor/%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
-  elif [[ "$repo_name" =~ ^android_hardware_([^_]+)_(.+)$ ]]; then
-    local vendor="${BASH_REMATCH[1]}"
-    local rest="${BASH_REMATCH[2]//_//}"
+  if [[ "$repo_name" =~ ^(android_)?device_([^_]+)_(.+)$ ]]; then
+    printf 'device/%s/%s' "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+  elif [[ "$repo_name" =~ ^(android_)?vendor_([^_]+)_(.+)$ ]]; then
+    printf 'vendor/%s/%s' "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+  elif [[ "$repo_name" =~ ^(android_)?vendor_([^_]+)$ ]]; then
+    printf 'vendor/%s' "${BASH_REMATCH[2]}"
+  elif [[ "$repo_name" =~ ^(android_)?hardware_([^_]+)_(.+)$ ]]; then
+    local vendor="${BASH_REMATCH[2]}"
+    local rest="${BASH_REMATCH[3]//_//}"
     printf 'hardware/%s/%s' "$vendor" "$rest"
-  elif [[ "$repo_name" =~ ^android_hardware_([^_]+)$ ]]; then
-    printf 'hardware/%s' "${BASH_REMATCH[1]}"
+  elif [[ "$repo_name" =~ ^(android_)?hardware_([^_]+)$ ]]; then
+    printf 'hardware/%s' "${BASH_REMATCH[2]}"
   elif [[ "$repo_name" =~ ^(android_)?kernel_([^_]+)_(.+)$ ]]; then
     printf 'kernel/%s/%s' "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
   else

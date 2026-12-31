@@ -26,7 +26,7 @@ Builds a LunarisOS Android 16 ROM using GitHub Actions and uploads the zip to Go
 | `build_target` | `bacon` | Target for `m` |
 | `cache_key` | empty | Cache name, empty means auto |
 
-For device and vendor tree you can paste a GitHub link, a `/tree/branch` link, or `path|repo`. If the repo name is not standard, use `path|repo` so the workflow knows where to put it.
+For device and vendor tree you can paste a link copied from the browser (including `/tree/branch`), or `path|repo`. If the link has a `/tree/branch`, that branch is used. Otherwise the branch input is used. If the repo name is not standard, use `path|repo` so the workflow knows where to put it.
 
 ## Extra repos
 
@@ -37,13 +37,13 @@ kernel/xiaomi/sm6250|https://github.com/Nihal-live/Erabous_Kernel/tree/a16_base
 vendor/dolby|https://github.com/izunamaker/vendor_dolby/tree/v1.3
 ```
 
-You can also paste a standard link alone, like:
+You can also paste a normal browser link alone, like:
 
 ```text
 https://github.com/owner/android_device_xiaomi_miatoll/tree/branch
 ```
 
-It will detect the path for names starting with `android_device_`, `android_vendor_`, `android_hardware_` or `android_kernel_`. For custom repo names use `path|link|branch`.
+It detects the path for names starting with `android_` or with `device_`, `vendor_`, `hardware_`, `kernel_`. For custom repo names use `path|link|branch`.
 
 ## Cache
 
