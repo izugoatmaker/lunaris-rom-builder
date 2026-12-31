@@ -146,6 +146,8 @@ _manifest_infer_path() {
     printf 'hardware/%s' "${BASH_REMATCH[2]}"
   elif [[ "$repo_name" =~ ^(android_)?kernel_([^_]+)_(.+)$ ]]; then
     printf 'kernel/%s/%s' "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+  elif [ "$repo_name" = "Erabous_Kernel" ]; then
+    printf 'kernel/xiaomi/sm6250'
   else
     return 1
   fi
@@ -189,9 +191,6 @@ write_local_manifest() {
   _MANIFEST_PROJECT_ORDER=()
   _MANIFEST_PROJECT_LINES=()
 
-  _manifest_add_spec "${DEVICE_TREE:-}" "${DEVICE_BRANCH:-}"
-  _manifest_add_spec "${VENDOR_TREE:-}" "${VENDOR_BRANCH:-}"
-
   local list_file="${EXTRA_REPOS_FILE:-requirements.txt}"
   if [ -f "$list_file" ]; then
     log "Reading extra repos from $list_file"
@@ -203,6 +202,10 @@ write_local_manifest() {
       _manifest_add_spec "$line"
     done < <(tr ';' '\n' < "$list_file")
   fi
+
+  _manifest_add_spec "${DEVICE_TREE:-}" "${DEVICE_BRANCH:-}"
+  _manifest_add_spec "${VENDOR_TREE:-}" "${VENDOR_BRANCH:-}"
+  _manifest_add_spec "${KERNEL_TREE:-}" "${KERNEL_BRANCH:-}"
 
   local project_path
   for project_path in "${_MANIFEST_PROJECT_ORDER[@]}"; do

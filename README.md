@@ -22,6 +22,8 @@ Builds a LunarisOS Android 16 ROM using GitHub Actions and uploads the zip to Go
 | `device_branch` | `16.2-lunaris` | Device tree branch |
 | `vendor_tree` | `https://github.com/izunamaker/android_vendor_xiaomi_miatoll` | Vendor tree link or `path\|repo` |
 | `vendor_branch` | `16.2` | Vendor tree branch |
+| `kernel_tree` | `https://github.com/Nihal-live/Erabous_Kernel` | Kernel repo link or `path\|repo` |
+| `kernel_branch` | `a16_base` | Kernel branch |
 | `lunch_target` | `lineage_miatoll-bp4a-user` | Lunch target |
 | `build_target` | `bacon` | Target for `m` |
 | `cache_key` | empty | Cache name, empty means auto |
@@ -30,20 +32,15 @@ For device and vendor tree you can paste a link copied from the browser (includi
 
 ## Extra repos
 
-Put all extra repo links in `requirements.txt` in the repo root. One per line:
+Put all other repo links in `requirements.txt` in the repo root, one link per line:
 
 ```text
-kernel/xiaomi/sm6250|https://github.com/Nihal-live/Erabous_Kernel/tree/a16_base
-vendor/dolby|https://github.com/izunamaker/vendor_dolby/tree/v1.3
+https://github.com/izunamaker/android_device_xiaomi_miuicamera-miatoll/tree/17
+https://github.com/izunamaker/android_vendor_xiaomi_miuicamera-miatoll/tree/17
+https://github.com/izunamaker/vendor_dolby/tree/v1.3
 ```
 
-You can also paste a normal browser link alone, like:
-
-```text
-https://github.com/owner/android_device_xiaomi_miatoll/tree/branch
-```
-
-It detects the path for names starting with `android_` or with `device_`, `vendor_`, `hardware_`, `kernel_`. For custom repo names use `path|link|branch`.
+The branch comes from the `/tree/branch` part of the link. It detects the path for names starting with `android_` or with `device_`, `vendor_`, `hardware_`, `kernel_`. For custom repo names use `path|link|branch`.
 
 ## Cache
 

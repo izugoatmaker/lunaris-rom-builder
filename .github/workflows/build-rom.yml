@@ -39,6 +39,14 @@ on:
         description: "Vendor tree branch"
         default: "16.2"
         type: string
+      kernel_tree:
+        description: "Kernel repo link (path|repo also works)"
+        default: https://github.com/Nihal-live/Erabous_Kernel
+        type: string
+      kernel_branch:
+        description: "Kernel branch"
+        default: a16_base
+        type: string
       lunch_target:
         description: "Lunch target"
         default: lineage_miatoll-bp4a-user
@@ -93,6 +101,8 @@ jobs:
       DEVICE_BRANCH: ${{ inputs.device_branch }}
       VENDOR_TREE: ${{ inputs.vendor_tree }}
       VENDOR_BRANCH: ${{ inputs.vendor_branch }}
+      KERNEL_TREE: ${{ inputs.kernel_tree }}
+      KERNEL_BRANCH: ${{ inputs.kernel_branch }}
       EXTRA_REPOS_FILE: ${{ github.workspace }}/requirements.txt
       LUNCH_TARGET: ${{ inputs.lunch_target }}
       BUILD_TARGET: ${{ inputs.build_target }}
@@ -110,7 +120,7 @@ jobs:
           device_name="$(basename "$device_path")"
           device_name="$(printf '%s' "$device_name" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')"
           [ -n "$device_name" ] || device_name="rom"
-          raw_key="${CACHE_KEY_OVERRIDE:-${LUNARIS_BRANCH}-${DEVICE_TREE}-${DEVICE_BRANCH}-${VENDOR_TREE}-${VENDOR_BRANCH}-${LUNCH_TARGET}}"
+          raw_key="${CACHE_KEY_OVERRIDE:-${LUNARIS_BRANCH}-${DEVICE_TREE}-${DEVICE_BRANCH}-${VENDOR_TREE}-${VENDOR_BRANCH}-${KERNEL_TREE}-${KERNEL_BRANCH}-${LUNCH_TARGET}}"
           cache_key="$(printf '%s' "$raw_key" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//')"
           cache_key="${cache_key:0:55}"
           cache_key="${cache_key%-}"

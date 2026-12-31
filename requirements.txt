@@ -1,11 +1,5 @@
-# Extra repos for the build. One per line.
-# Format: path|repo|branch
-# repo can be owner/repo, a repo URL, or a /tree/<branch> URL.
-# Standard android_device_/android_vendor_/android_hardware_/android_kernel_ links can be pasted without a path.
-
-kernel/xiaomi/sm6250|https://github.com/Nihal-live/Erabous_Kernel/tree/a16_base
-device/xiaomi/miuicamera-miatoll|https://github.com/izunamaker/android_device_xiaomi_miuicamera-miatoll/tree/17
-vendor/xiaomi/miuicamera-miatoll|https://github.com/izunamaker/android_vendor_xiaomi_miuicamera-miatoll/tree/17
-hardware/xiaomi|https://github.com/izunamaker/android_hardware_xiaomi/tree/lineage-24.0
-hardware/sony/timekeep|https://github.com/izunamaker/android_hardware_sony_timekeep/tree/lineage-24.0
-vendor/dolby|https://github.com/izunamaker/vendor_dolby/tree/v1.3
+https://github.com/izunamaker/android_device_xiaomi_miuicamera-miatoll/tree/17
+https://github.com/izunamaker/android_vendor_xiaomi_miuicamera-miatoll/tree/17
+https://github.com/izunamaker/android_hardware_xiaomi/tree/lineage-24.0
+https://github.com/izunamaker/android_hardware_sony_timekeep/tree/lineage-24.0
+https://github.com/izunamaker/vendor_dolby/tree/v1.3
