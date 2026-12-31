@@ -25,10 +25,15 @@ log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
 #   owner/repo                         (GitHub shorthand)
 #   https://host/owner/repo[.git]      (any HTTPS git host)
 #   git@host:owner/repo[.git]          (SSH-style URL converted to HTTPS)
+#   https://host/owner/repo/tree/ref   (branch/tag taken from URL)
+# A bare repo/link is also accepted when its name follows standard Android
+# naming (android_device_*, android_vendor_*, android_hardware_*, android_kernel_*).
 _MANIFEST_REMOTE_FETCHES=()
 _MANIFEST_REMOTE_NAMES=()
 _MANIFEST_REMOTE_XML=""
 _MANIFEST_PROJECT_XML=""
+_MANIFEST_PROJECT_ORDER=()
+declare -A _MANIFEST_PROJECT_LINES=()
 
 _manifest_trim() {
   printf '%s' "$1" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
@@ -92,7 +97,56 @@ _manifest_add_project() {
   fi
 
   log "Manifest: ${path} <- ${name}@${branch} (${fetch})"
-  _MANIFEST_PROJECT_XML+="  <project path=\"${path}\" name=\"${name}\" revision=\"${branch}\" remote=\"${rname}\" />"$'\n'
+  if [ -z "${_MANIFEST_PROJECT_LINES[$path]+x}" ]; then
+    _MANIFEST_PROJECT_ORDER+=("$path")
+  fi
+  _MANIFEST_PROJECT_LINES["$path"]="  <project path=\"${path}\" name=\"${name}\" revision=\"${branch}\" remote=\"${rname}\" />"
+}
+
+_manifest_repo_name() {
+  local spec="$1"
+  spec="${spec%%\?*}"
+  spec="${spec%%#*}"
+  spec="${spec%/}"
+  local name=""
+  if [[ "$spec" =~ ^https?:// ]]; then
+    local rest="${spec#*://}"
+    local repo_path="${rest#*/}"
+    repo_path="${repo_path%.git}"
+    if [[ "$repo_path" =~ ^([^/]+/[^/]+)/-/tree/(.+)$ ]]; then
+      repo_path="${BASH_REMATCH[1]}"
+    elif [[ "$repo_path" =~ ^([^/]+/[^/]+)/(tree|blob)/(.+)$ ]]; then
+      repo_path="${BASH_REMATCH[1]}"
+    fi
+    name="${repo_path##*/}"
+  elif [[ "$spec" =~ ^git@[^:]+:(.+)$ ]]; then
+    name="${BASH_REMATCH[1]%.git}"
+    name="${name##*/}"
+  else
+    name="${spec%.git}"
+    name="${name##*/}"
+  fi
+  printf '%s' "$name"
+}
+
+_manifest_infer_path() {
+  local repo_name
+  repo_name="$(_manifest_repo_name "$1")"
+  if [[ "$repo_name" =~ ^android_device_([^_]+)_(.+)$ ]]; then
+    printf 'device/%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  elif [[ "$repo_name" =~ ^android_vendor_([^_]+)_(.+)$ ]]; then
+    printf 'vendor/%s/%s' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+  elif [[ "$repo_name" =~ ^android_hardware_([^_]+)_(.+)$ ]]; then
+    local vendor="${BASH_REMATCH[1]}"
+    local rest="${BASH_REMATCH[2]//_//}"
+    printf 'hardware/%s/%s' "$vendor" "$rest"
+  elif [[ "$repo_name" =~ ^android_hardware_([^_]+)$ ]]; then
+    printf 'hardware/%s' "${BASH_REMATCH[1]}"
+  elif [[ "$repo_name" =~ ^(android_)?kernel_([^_]+)_(.+)$ ]]; then
+    printf 'kernel/%s/%s' "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+  else
+    return 1
+  fi
 }
 
 _manifest_add_spec() {
@@ -100,10 +154,19 @@ _manifest_add_spec() {
   spec="$(_manifest_trim "$1")"
   [ -n "$spec" ] || return 0
   local path repo branch
-  IFS='|' read -r path repo branch <<< "$spec"
-  path="$(_manifest_trim "${path:-}")"
-  repo="$(_manifest_trim "${repo:-}")"
-  branch="$(_manifest_trim "${branch:-}")"
+  if [[ "$spec" != *'|'* ]]; then
+    if ! path="$(_manifest_infer_path "$spec")"; then
+      log "Cannot infer path for '$spec'; use path|repo|branch"
+      return 0
+    fi
+    repo="$spec"
+    branch=""
+  else
+    IFS='|' read -r path repo branch <<< "$spec"
+    path="$(_manifest_trim "${path:-}")"
+    repo="$(_manifest_trim "${repo:-}")"
+    branch="$(_manifest_trim "${branch:-}")"
+  fi
   if [ -z "$path" ] || [ -z "$repo" ]; then
     log "Ignoring malformed repo spec (expected path|repo|branch): $spec"
     return 0
@@ -117,16 +180,38 @@ write_local_manifest() {
   _MANIFEST_REMOTE_NAMES=()
   _MANIFEST_REMOTE_XML=""
   _MANIFEST_PROJECT_XML=""
+  _MANIFEST_PROJECT_ORDER=()
+  _MANIFEST_PROJECT_LINES=()
 
   _manifest_add_spec "${DEVICE_TREE:-}"
   _manifest_add_spec "${VENDOR_TREE:-}"
 
+  local list_file="${EXTRA_REPOS_FILE:-requirements.txt}"
+  if [ -f "$list_file" ]; then
+    log "Reading extra repos from $list_file"
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+      line="$(_manifest_trim "$line")"
+      [ -n "$line" ] || continue
+      [[ "$line" == \#* ]] && continue
+      _manifest_add_spec "$line"
+    done < <(tr ';' '\n' < "$list_file")
+  fi
+
   if [ -n "${EXTRA_REPOS:-}" ]; then
     local line
     while IFS= read -r line; do
+      line="$(_manifest_trim "$line")"
+      [ -n "$line" ] || continue
+      [[ "$line" == \#* ]] && continue
       _manifest_add_spec "$line"
     done < <(printf '%s\n' "$EXTRA_REPOS" | tr ';' '\n')
   fi
+
+  local project_path
+  for project_path in "${_MANIFEST_PROJECT_ORDER[@]}"; do
+    _MANIFEST_PROJECT_XML+="${_MANIFEST_PROJECT_LINES[$project_path]}"$'\n'
+  done
 
   if [ -z "$_MANIFEST_PROJECT_XML" ]; then
     log "No repositories configured for local manifest"

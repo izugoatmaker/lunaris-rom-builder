@@ -32,8 +32,8 @@ on:
         default: "vendor/xiaomi/miatoll|izunamaker/android_vendor_xiaomi_miatoll|16.2"
         type: string
       extra_repos:
-        description: "Extra repos separated by ';' — each one: path|repo|branch (kernel, miui camera, hardware, sony timekeep, dolby, etc.)"
-        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base;device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17;vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17;hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0;hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0;vendor/dolby|izunamaker/vendor_dolby|v1.3"
+        description: "Extra repos also read from requirements.txt in repo root; optional extra entries separated by ';' — path|repo|branch or a link"
+        default: ""
         type: string
       lunch_target:
         description: "Lunch target"

@@ -33,7 +33,7 @@ on:
       extra_repos:
         required: false
         type: string
-        default: "kernel/xiaomi/sm6250|Nihal-live/Erabous_Kernel|a16_base;device/xiaomi/miuicamera-miatoll|izunamaker/android_device_xiaomi_miuicamera-miatoll|17;vendor/xiaomi/miuicamera-miatoll|izunamaker/android_vendor_xiaomi_miuicamera-miatoll|17;hardware/xiaomi|izunamaker/android_hardware_xiaomi|lineage-24.0;hardware/sony/timekeep|izunamaker/android_hardware_sony_timekeep|lineage-24.0;vendor/dolby|izunamaker/vendor_dolby|v1.3"
+        default: ""
       lunch_target:
         required: false
         type: string
@@ -86,6 +86,7 @@ jobs:
       DEVICE_TREE: ${{ inputs.device_tree }}
       VENDOR_TREE: ${{ inputs.vendor_tree }}
       EXTRA_REPOS: ${{ inputs.extra_repos }}
+      EXTRA_REPOS_FILE: ${{ github.workspace }}/requirements.txt
       LUNCH_TARGET: ${{ inputs.lunch_target }}
       BUILD_TARGET: ${{ inputs.build_target }}
       CACHE_KEY_OVERRIDE: ${{ inputs.cache_key }}

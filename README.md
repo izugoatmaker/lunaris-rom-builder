@@ -49,18 +49,24 @@ device/xiaomi/miatoll|https://github.com/izunamaker/android_device_xiaomi_miatol
 | `lunaris_branch` | `16.2` | Lunaris branch |
 | `device_tree` | `device/xiaomi/miatoll\|izunamaker/android_device_xiaomi_miatoll\|16.2-lunaris` | Device tree |
 | `vendor_tree` | `vendor/xiaomi/miatoll\|izunamaker/android_vendor_xiaomi_miatoll\|16.2` | Vendor tree |
-| `extra_repos` | kernel + miui camera + hardware/xiaomi + sony timekeep + dolby | Extra repos separated by `;` |
+| `extra_repos` | empty | Optional extra repos; the workflow also reads `requirements.txt` from repo root |
 | `lunch_target` | `lineage_miatoll-bp4a-user` | Lunch target |
 | `build_target` | `bacon` | Target passed to `m` |
 | `cache_key` | empty | Optional cache name. Empty means auto from source/device/vendor/lunch |
 
-`extra_repos` example (one line, separate each repo with `;`):
+### Extra repos file
+
+Edit `requirements.txt` in the repo root and put extra repo links there, one per line:
 
 ```text
-kernel/xiaomi/sm6250|owner/kernel_repo|branch;device/xiaomi/miuicamera-miatoll|owner/miuicamera_device|branch;vendor/xiaomi/miuicamera-miatoll|owner/miuicamera_vendor|branch;hardware/sony/timekeep|owner/timekeep|branch
+kernel/xiaomi/sm6250|https://github.com/Nihal-live/Erabous_Kernel/tree/a16_base
+device/xiaomi/miuicamera-miatoll|https://github.com/izunamaker/android_device_xiaomi_miuicamera-miatoll/tree/17
+vendor/dolby|https://github.com/izunamaker/vendor_dolby/tree/v1.3
 ```
 
-Leave `extra_repos` empty or remove entries you do not need. Kernel and other optional repos go in this same box.
+The workflow reads this file automatically before syncing. Standard links like `https://github.com/owner/android_device_xiaomi_miatoll/tree/branch` can be pasted alone on a line without the `path|` part. For custom repo names, use `path|link|branch` so the workflow knows where to put them.
+
+You can also add repos in the `extra_repos` input box separated by `;`, or leave it empty and use only `requirements.txt`.
 
 ## Cache
 
@@ -108,6 +114,7 @@ A normal `ubuntu-latest` runner does not have enough disk for the ROM build. It 
 - `.github/workflows/rom-build.yml` — build, cache and Gofile jobs
 - `.github/workflows/replicate-cache.yml` — copies cache from Hugging Face to GHCR and Release
 - `.github/workflows/upload-gofile.yml` — manual Gofile re-upload
+- `requirements.txt` — extra repo links read automatically during the build
 - `scripts/rom-common.sh` — local manifest and cache helpers
 - `scripts/hf_cache.py` — Hugging Face cache helper
 - `scripts/gofile_upload.py` — Gofile uploader
